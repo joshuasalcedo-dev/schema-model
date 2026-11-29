@@ -29,9 +29,9 @@ jobs:
           java-version: '25'
           cache: maven
       # prefixes=false: Central's list of known groups (/.meta/prefixes.txt) lags new groups such as pretty-docs'
-      - run: mvn -B -ntp -Daether.remoteRepositoryFilter.prefixes=false compile io.joshuasalcedo.pretty:pretty-docs-maven-plugin:1.3.0:generate
+      - run: mvn -B -ntp -Daether.remoteRepositoryFilter.prefixes=false -pl schema-model-core compile io.joshuasalcedo.pretty:pretty-docs-maven-plugin:1.3.0:generate
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: target/pretty-docs
+          path: schema-model-core/target/pretty-docs
       - id: deploy
         uses: actions/deploy-pages@v4

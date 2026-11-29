@@ -5,14 +5,15 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.joshuasalcedo</groupId>
-    <artifactId>schema-model</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
-    <packaging>jar</packaging>
+    <artifactId>schema-model-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
 
-    <name>schema-model</name>
+    <name>schema-model-parent</name>
     <description>A metadata-driven core: models (entities and value objects) with typed fields and invariants, records
         stored and checked against them, and actions (CEL rules, set steps, events, named handlers) run by one engine.
-        Storage and events plug in through ports.</description>
+        Storage and events plug in through ports. This is the parent of its modules: schema-model-core holds the code;
+        schema-model is kept as the coordinate existing applications use, and brings in core.</description>
     <url>https://github.com/joshuasalcedo-dev/schema-model</url>
     <inceptionYear>2026</inceptionYear>
 
@@ -40,6 +41,13 @@
         <tag>HEAD</tag>
     </scm>
 
+    <modules>
+        <module>schema-model-core</module>
+        <module>schema-model</module>
+        <module>schema-model-schemaorg</module>
+        <module>schema-model-generator</module>
+    </modules>
+
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -49,34 +57,15 @@
         <flatlaf.version>3.7.2</flatlaf.version>
     </properties>
 
-    <dependencies>
-        <!-- CEL (Common Expression Language): invariants, action rules and computed values -->
-        <dependency>
-            <groupId>dev.cel</groupId>
-            <artifactId>cel</artifactId>
-            <version>${cel.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.assertj</groupId>
-            <artifactId>assertj-core</artifactId>
-            <version>${assertj.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <!-- the Swing sample (src/test/java/io/joshuasalcedo/schema/demo) only -->
-        <dependency>
-            <groupId>com.formdev</groupId>
-            <artifactId>flatlaf</artifactId>
-            <version>${flatlaf.version}</version>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.joshuasalcedo</groupId>
+                <artifactId>schema-model-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <build>
         <plugins>
