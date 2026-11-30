@@ -141,10 +141,16 @@ public final class RecordValues {
      */
     public static Result convert(Model model, Schema schema, Map<String, ?> input, String at, Instant now,
                                  Extras extras) {
+        return convert(model, schema, input, at, now, extras, FieldCodecs.NONE);
+    }
+
+    /** Converts a record using the supplied opt-in field codecs. */
+    public static Result convert(Model model, Schema schema, Map<String, ?> input, String at, Instant now,
+                                 Extras extras, FieldCodecs codecs) {
         Map<String, Object> clock = new HashMap<>(Expressions.clock(now));
         clock.put("phase", extras.phase());
         Context context = new Context(schema, new ArrayList<>(), new ArrayList<>(), clock, new ArrayList<>(),
-                                      extras.linked());
+                                      extras.linked(), codecs);
         Map<String, Object> values = object(model, input, at, context, true);
         return new Result(values, context.problems(), context.references(), context.warnings());
     }
@@ -157,7 +163,7 @@ public final class RecordValues {
 
     /** What one conversion shares across nested objects. */
     private record Context(Schema schema, List<SchemaProblem> problems, List<Map.Entry<String, String>> references,
-                           Map<String, Object> clock, List<SchemaProblem> warnings, Map<String, Object> linked) {
+                           Map<String, Object> clock, List<SchemaProblem> warnings, Map<String, Object> linked, FieldCodecs codecs) {
     }
 
     private static Map<String, Object> object(Model model, Map<String, ?> input, String at, Context context) {
@@ -238,7 +244,7 @@ public final class RecordValues {
             }
             String path = at + "." + field.name();
             Map<String, Object> variables = new HashMap<>(context.clock());
-            variables.put("value", toExpressionValue(out));
+            variables.put("value", toExpressionValue(out, context.codecs()));
             Object result;
             try {
                 result = Expressions.shared().eval(field.rules().computed(), variables, context.schema());
@@ -273,7 +279,7 @@ public final class RecordValues {
                 continue;
             }
             Map<String, Object> variables = new HashMap<>(context.clock());
-            variables.put("value", toExpressionValue(out));
+            variables.put("value", toExpressionValue(out, context.codecs()));
             try {
                 if (Boolean.TRUE.equals(Expressions.shared().eval(condition, variables, context.schema()))) {
                     add(context, at + "." + field.name(), "is required when " + condition);
@@ -297,6 +303,19 @@ public final class RecordValues {
 
     /** One value of {@code field}; null (with a problem added) when it cannot be converted or breaks a rule. */
     private static Object single(Field field, Object raw, String at, Context context) {
+        if (!field.codec().isEmpty()) {
+            var codec = context.codecs().find(field.codec());
+            if (codec.isEmpty()) {
+                add(context, at, "has no registered field codec '" + field.codec() + "'");
+                return null;
+            }
+            try {
+                return codec.get().decode(raw);
+            } catch (IllegalArgumentException failure) {
+                add(context, at, "is not valid for field codec '" + field.codec() + "'");
+                return null;
+            }
+        }
         switch (field.type()) {
             case TEXT -> {
                 if (!(raw instanceof String s)) {
@@ -486,8 +505,8 @@ public final class RecordValues {
             return;
         }
         Map<String, Object> variables = new HashMap<>(context.clock());
-        variables.put("value", toExpressionValue(values));
-        variables.put("linked", toExpressionValue(top ? context.linked() : Map.of()));
+        variables.put("value", toExpressionValue(values, context.codecs()));
+        variables.put("linked", toExpressionValue(top ? context.linked() : Map.of(), context.codecs()));
         for (Invariant invariant : model.invariants()) {
             Object result;
             try {
@@ -571,6 +590,11 @@ public final class RecordValues {
      * @return the CEL value, or null for null
      */
     public static Object toExpressionValue(Object value) {
+        return toExpressionValue(value, FieldCodecs.NONE);
+    }
+
+    /** Projects registered typed values at the expression boundary. */
+    public static Object toExpressionValue(Object value, FieldCodecs codecs) {
         return switch (value) {
             case null -> null;
             case BigDecimal d -> d.doubleValue();
@@ -582,13 +606,16 @@ public final class RecordValues {
                 Map<String, Object> out = new LinkedHashMap<>();
                 m.forEach((k, v) -> {
                     if (v != null) {
-                        out.put(String.valueOf(k), toExpressionValue(v));
+                        out.put(String.valueOf(k), toExpressionValue(v, codecs));
                     }
                 });
                 yield out;
             }
-            case Collection<?> c -> c.stream().map(RecordValues::toExpressionValue).toList();
-            default -> value;
+            case Collection<?> c -> c.stream().map(v -> toExpressionValue(v, codecs)).toList();
+            default -> {
+                Object projected = codecs.project(value);
+                yield projected == value ? value : toExpressionValue(projected, FieldCodecs.NONE);
+            }
         };
     }
 

@@ -113,6 +113,9 @@ public final class JsonSchemaWriter implements SchemaWriter {
                 }
             }
         }
+        if (!f.codec().isEmpty()) {
+            s.put(FIELD_CODEC_EXTENSION, f.codec());
+        }
         if (f.min() != null) {
             s.put("minimum", f.min());
         }

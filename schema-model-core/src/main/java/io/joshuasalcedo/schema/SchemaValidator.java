@@ -250,6 +250,9 @@ public final class SchemaValidator {
         if (field.isState() && schema != null && schema.lifecycle(field.lifecycle()).isEmpty()) {
             add(problems, at + ".lifecycle", "lifecycle '" + field.lifecycle() + "' was not found");
         }
+        if (!field.codec().isEmpty() && (field.type() != FieldType.JSON || field.codec().isBlank())) {
+            add(problems, at + ".codec", "requires a JSON-backed field and a nonblank codec ID");
+        }
         switch (field.type()) {
             case MODEL -> {
                 if (field.model().isBlank()) {

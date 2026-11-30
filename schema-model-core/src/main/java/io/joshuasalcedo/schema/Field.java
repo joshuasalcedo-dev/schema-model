@@ -49,13 +49,14 @@ import java.util.Objects;
  * @param lifecycle   TEXT only: the ID of the {@link Lifecycle} whose state codes are the allowed values; a new
  *                    record starts in its initial state and the value then changes only through a transition
  *                    ({@link io.joshuasalcedo.schema.port.in.Platform#transition}); empty when none
+ * @param codec       optional codec ID for a JSON-backed field
  * @param rules       business rules beyond the type: required or read-only when, unique, immutable, a default, a
  *                    computed value; {@link FieldRules#NONE} when none
  */
 public record Field(String name, FieldType type, String term, String model, List<String> choices, boolean required,
                     boolean repeated, boolean identity, String pattern, String description,
                     List<Normalize> normalize, BigDecimal min, BigDecimal max, Integer minLength, Integer maxLength,
-                    Integer scale, String taxonomy, TextFormat format, String lifecycle, FieldRules rules) {
+                    Integer scale, String taxonomy, TextFormat format, String lifecycle, FieldRules rules, String codec) {
 
     /** Replaces null text with empty strings and copies the lists so the field cannot change later. */
     public Field {
@@ -70,6 +71,26 @@ public record Field(String name, FieldType type, String term, String model, List
         format = Objects.requireNonNullElse(format, TextFormat.PLAIN);
         lifecycle = Objects.requireNonNullElse(lifecycle, "");
         rules = Objects.requireNonNullElse(rules, FieldRules.NONE);
+        codec = Objects.requireNonNullElse(codec, "");
+    }
+
+    /** Creates a field using the built-in conversion behavior. */
+    public Field(String name, FieldType type, String term, String model, List<String> choices, boolean required,
+                 boolean repeated, boolean identity, String pattern, String description, List<Normalize> normalize,
+                 BigDecimal min, BigDecimal max, Integer minLength, Integer maxLength, Integer scale,
+                 String taxonomy, TextFormat format, String lifecycle, FieldRules rules) {
+        this(name, type, term, model, choices, required, repeated, identity, pattern, description,
+             normalize, min, max, minLength, maxLength, scale, taxonomy, format, lifecycle, rules, "");
+    }
+
+    /** Builds an opt-in field backed by the named codec. */
+    public static Builder typed(String name, String codec) {
+        if (codec == null || codec.isBlank()) {
+            throw new IllegalArgumentException("Codec ID is required");
+        }
+        var builder = json(name);
+        builder.codec = codec;
+        return builder;
     }
 
     /**
@@ -443,6 +464,7 @@ public record Field(String name, FieldType type, String term, String model, List
         private TextFormat format = TextFormat.PLAIN;
         private String lifecycle = "";
         private FieldRules rules = FieldRules.NONE;
+        private String codec = "";
 
         private Builder(String name, FieldType type) {
             this.name = name;
@@ -746,7 +768,7 @@ public record Field(String name, FieldType type, String term, String model, List
          */
         public Field build() {
             return new Field(name, type, term, model, choices, required, repeated, identity, pattern, description,
-                             normalize, min, max, minLength, maxLength, scale, taxonomy, format, lifecycle, rules);
+                             normalize, min, max, minLength, maxLength, scale, taxonomy, format, lifecycle, rules, codec);
         }
     }
 }

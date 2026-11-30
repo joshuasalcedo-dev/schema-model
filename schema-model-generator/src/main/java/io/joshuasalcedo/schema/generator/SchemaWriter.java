@@ -12,6 +12,7 @@ import io.joshuasalcedo.schema.action.Action;
  * {@link io.joshuasalcedo.schema.generator.jsonschema.JsonSchemaWriter}.
  */
 public interface SchemaWriter {
+    String FIELD_CODEC_EXTENSION = "x-field-codec";
 
     /** @return the format's name, e.g. {@code java} */
     String format();

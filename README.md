@@ -73,10 +73,20 @@ var customer = SchemaOrgTemplate.of(Person.class)
 The generator reads OpenAPI and SQL definitions and writes OpenAPI, PostgreSQL
 DDL, JSON Schema, or Java records with validation.
 
+## Typed fields
+
+Use `Field.typed("total", "money")` to opt in to a named codec. The host registers a
+`FieldCodec.Mapping<T>` through `Engine.builder().fieldCodecs(...)`. Decoding stores the
+Java value in the record. The codec projects that value at the expression boundary.
+In Java generation, use `JavaWriter(packageName, codecs, true)` to emit typed record
+components and sealed interfaces for model hierarchies. The existing constructor
+continues to generate open interfaces. JSON Schema and OpenAPI keep codec IDs in
+`x-field-codec` metadata.
+
 ## Maven coordinates
 
 Java 25 or newer. All artifacts use the group `io.joshuasalcedo` and version
-`1.0.0`.
+`1.1.0`.
 
 | Artifact | Includes |
 | --- | --- |
@@ -89,12 +99,12 @@ Java 25 or newer. All artifacts use the group `io.joshuasalcedo` and version
 <dependency>
     <groupId>io.joshuasalcedo</groupId>
     <artifactId>schema-model</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.joshuasalcedo:schema-model:1.0.0")
+implementation("io.joshuasalcedo:schema-model:1.1.0")
 ```
 
 [Apache License 2.0](LICENSE)

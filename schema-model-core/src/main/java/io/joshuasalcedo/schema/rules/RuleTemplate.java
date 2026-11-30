@@ -308,7 +308,8 @@ public final class RuleTemplate {
     }
 
     private static boolean sameType(Field a, Field b) {
-        return a.type() == b.type() && (a.type() != FieldType.MODEL || a.model().equals(b.model()));
+        return a.type() == b.type() && a.codec().equals(b.codec())
+               && (a.type() != FieldType.MODEL || a.model().equals(b.model()));
     }
 
     // ---- CEL text ---------------------------------------------------------------------------------------------

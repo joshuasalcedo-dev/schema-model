@@ -66,6 +66,7 @@ public final class Engine implements Platform {
     private final Map<String, ActionHandler> handlers;
     private final Clock clock;
     private final Expressions expressions = new Expressions();
+    private final io.joshuasalcedo.schema.record.FieldCodecs codecs;
     private final ModelDesign guardedModels;
     private final io.joshuasalcedo.schema.application.Assistance assistance;
 
@@ -79,6 +80,7 @@ public final class Engine implements Platform {
         this.maxFileBytes = b.maxFileBytes;
         this.handlers = Map.copyOf(b.handlers);
         this.clock = b.clock;
+        this.codecs = b.codecs;
         this.guardedModels = new GuardedModels();
         this.assistance = new io.joshuasalcedo.schema.application.Assistance(
                 guardedModels, b.assistant, handlers.keySet(), this::defineAction);
@@ -150,7 +152,7 @@ public final class Engine implements Platform {
 
         RecordValues.Result input = RecordValues.convert(ActionValidator.inputModel(action), schema,
                                                          rawInput == null ? Map.of() : rawInput, "input",
-                                                         clock.instant());
+                                                         clock.instant(), RecordValues.Extras.NONE, codecs);
         requireValid(input);
         requireReferencesExist(input);
 
@@ -360,7 +362,7 @@ public final class Engine implements Platform {
     }
 
     /** A filter value in the field's type, cleaned up as the field cleans up what is stored. */
-    private static Object filterValue(Field field, Schema schema, Object raw, String at, List<SchemaProblem> problems) {
+    private Object filterValue(Field field, Schema schema, Object raw, String at, List<SchemaProblem> problems) {
         if (raw == null) {
             problems.add(new SchemaProblem(at, at + " is required; use PRESENT or ABSENT to ask for a value or none"));
             return null;
@@ -368,11 +370,11 @@ public final class Engine implements Platform {
         // the field's type and clean-ups, without the rules a single stored value must keep
         Field loose = new Field(field.name(), field.type(), "", field.model(), field.choices(), false, false, false,
                                 "", "", field.normalize(), null, null, null, null, field.scale(), "",
-                                io.joshuasalcedo.schema.TextFormat.PLAIN, "");
+                                io.joshuasalcedo.schema.TextFormat.PLAIN, "", io.joshuasalcedo.schema.FieldRules.NONE, field.codec());
         Model probe = Model.valueObject("Query").id("query").field(loose).build();
         Map<String, Object> input = new HashMap<>();
         input.put(field.name(), raw);
-        RecordValues.Result result = RecordValues.convert(probe, schema, input, "query");
+        RecordValues.Result result = RecordValues.convert(probe, schema, input, "query", clock.instant(), RecordValues.Extras.NONE, codecs);
         if (!result.valid()) {
             result.problems().forEach(p -> problems.add(new SchemaProblem(at, at + ": " + p.message())));
             return null;
@@ -433,7 +435,7 @@ public final class Engine implements Platform {
                 continue;
             }
             Map<String, Object> variables = new HashMap<>(Expressions.clock(clock.instant()));
-            variables.put("value", RecordValues.toExpressionValue(values));
+            variables.put("value", RecordValues.toExpressionValue(values, codecs));
             variables.put("phase", phase(schema, model, values));
             Object v;
             try {
@@ -487,7 +489,7 @@ public final class Engine implements Platform {
             if (!condition.isEmpty()) {
                 if (variables == null) {
                     variables = new HashMap<>(Expressions.clock(clock.instant()));
-                    variables.put("value", RecordValues.toExpressionValue(before.values()));
+                    variables.put("value", RecordValues.toExpressionValue(before.values(), codecs));
                     variables.put("phase", phase(schema, model, before.values()));
                 }
                 try {
@@ -597,9 +599,9 @@ public final class Engine implements Platform {
         Map<String, Object> variables = new HashMap<>(Expressions.clock(clock.instant()));
         variables.put("event", event.name());
         variables.put("id", record == null ? "" : record.id());
-        variables.put("before", RecordRepresentation.values(event.before()));
-        variables.put("after", RecordRepresentation.values(event.after()));
-        variables.put("record", RecordRepresentation.values(record));
+        variables.put("before", expressionValues(event.before()));
+        variables.put("after", expressionValues(event.after()));
+        variables.put("record", expressionValues(record));
         if (!reaction.condition().isEmpty()
             && !Boolean.TRUE.equals(expressions.eval(reaction.condition(), variables, schema))) {
             return;
@@ -640,10 +642,8 @@ public final class Engine implements Platform {
     }
 
     /** A record's values as expressions see them; an empty map for none. */
-    private static final class RecordRepresentation {
-        static Object values(Record record) {
-            return record == null ? Map.of() : RecordValues.toExpressionValue(record.values());
-        }
+    private Object expressionValues(Record record) {
+        return record == null ? Map.of() : RecordValues.toExpressionValue(record.values(), codecs);
     }
 
     // --- lifecycles ----------------------------------------------------------------------------------------
@@ -686,7 +686,7 @@ public final class Engine implements Platform {
         }
         merged.put(stateField.name(), current);
 
-        RecordValues.Result checked = RecordValues.convert(model, schema, merged, "record", clock.instant());
+        RecordValues.Result checked = RecordValues.convert(model, schema, merged, "record", clock.instant(), RecordValues.Extras.NONE, codecs);
         requireValid(checked);
         List<SchemaProblem> missing = new ArrayList<>();
         for (String required : move.required()) {
@@ -932,7 +932,7 @@ public final class Engine implements Platform {
         Map<String, Object> raw = new HashMap<>(values);
         RecordValues.Result result = RecordValues.convert(
                 model, schema, values, "record", clock.instant(),
-                new RecordValues.Extras(linked(model, raw, EMPTY_INPUT, Map.of()), phase(schema, model, values)));
+                new RecordValues.Extras(linked(model, raw, EMPTY_INPUT, Map.of()), phase(schema, model, values)), codecs);
         requireValid(result);
         requireReferencesExist(result);
         requireFilesStored(model, schema, result.values(), "record");
@@ -988,9 +988,9 @@ public final class Engine implements Platform {
     private Object evaluate(String expression, Map<String, Object> record, Map<String, Object> input,
                             Map<String, Object> linked, Instant now, String at) {
         Map<String, Object> variables = new HashMap<>();
-        variables.put("record", RecordValues.toExpressionValue(record));
-        variables.put("input", RecordValues.toExpressionValue(input));
-        variables.put("linked", RecordValues.toExpressionValue(linked));
+        variables.put("record", RecordValues.toExpressionValue(record, codecs));
+        variables.put("input", RecordValues.toExpressionValue(input, codecs));
+        variables.put("linked", RecordValues.toExpressionValue(linked, codecs));
         variables.putAll(Expressions.clock(now));
         try {
             return expressions.eval(expression, variables, models.schema());
@@ -1036,7 +1036,7 @@ public final class Engine implements Platform {
                 continue;
             }
             for (Record record : records.findAll(candidate.id())) {
-                RecordValues.Result r = RecordValues.convert(candidate, schema, record.values(), "record");
+                RecordValues.Result r = RecordValues.convert(candidate, schema, record.values(), "record", clock.instant(), RecordValues.Extras.NONE, codecs);
                 if (r.references().stream().anyMatch(ref -> ref.getValue().equals(id)
                                                              && schema.isA(model, ref.getKey()))) {
                     out.add(record.key());
@@ -1232,6 +1232,13 @@ public final class Engine implements Platform {
         private long maxFileBytes = 25L * 1024 * 1024;
         private final Map<String, ActionHandler> handlers = new HashMap<>();
         private Clock clock = Clock.systemUTC();
+        private io.joshuasalcedo.schema.record.FieldCodecs codecs = io.joshuasalcedo.schema.record.FieldCodecs.NONE;
+
+        /** Registers the opt-in typed field codecs used by this engine. */
+        public Builder fieldCodecs(io.joshuasalcedo.schema.record.FieldCodecs codecs) {
+            this.codecs = java.util.Objects.requireNonNull(codecs);
+            return this;
+        }
         private io.joshuasalcedo.schema.port.out.ModelAssistant assistant =
                 io.joshuasalcedo.schema.port.out.ModelAssistant.none();
 

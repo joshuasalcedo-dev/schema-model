@@ -150,6 +150,11 @@ public final class OpenApiReader implements SchemaReader {
             }
             return Field.model(name, Ids.fromDisplayName(target)).description(describe(s, null));
         }
+        if (s.getExtensions() != null
+            && s.getExtensions().get(io.joshuasalcedo.schema.generator.SchemaWriter.FIELD_CODEC_EXTENSION)
+                    instanceof String codec && !codec.isBlank()) {
+            return Field.typed(name, codec).description(describe(s, null));
+        }
         String type = c.type(s);
         if ("array".equals(type)) {
             Schema<?> items = s.getItems();

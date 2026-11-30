@@ -14,6 +14,7 @@ import io.joshuasalcedo.schema.Schema;
 import io.joshuasalcedo.schema.action.Action;
 import io.joshuasalcedo.schema.generator.Names;
 import io.joshuasalcedo.schema.generator.SchemaWriter;
+import io.joshuasalcedo.schema.record.FieldCodecs;
 
 /**
  * Writes the models as Java records that check their own values when they are made, with nothing but the JDK: no
@@ -42,6 +43,8 @@ public final class JavaWriter implements SchemaWriter {
     private static final String PHONE = "\\\\+[1-9][0-9]{6,14}";
 
     private final String packageName;
+    private final FieldCodecs codecs;
+    private final boolean sealedModelInterfaces;
 
     /**
      * Writes into a package.
@@ -49,7 +52,14 @@ public final class JavaWriter implements SchemaWriter {
      * @param packageName e.g. {@code com.example.model}
      */
     public JavaWriter(String packageName) {
+        this(packageName, FieldCodecs.NONE, false);
+    }
+
+    /** Configures typed fields and optional closed Java model hierarchies. */
+    public JavaWriter(String packageName, FieldCodecs codecs, boolean sealedModelInterfaces) {
         this.packageName = packageName;
+        this.codecs = java.util.Objects.requireNonNull(codecs);
+        this.sealedModelInterfaces = sealedModelInterfaces;
     }
 
     @Override
@@ -98,8 +108,18 @@ public final class JavaWriter implements SchemaWriter {
         String parents = model.parents().stream()
                 .map(p -> schema.declaredModel(p).map(JavaWriter::typeName).orElse(Names.pascal(p)))
                 .reduce((a, b) -> a + ", " + b).map(s -> " extends " + s).orElse("");
-        return header(imports) + "/**\n * " + doc(describe(model)) + "\n */\npublic interface " + typeName(model)
-               + parents + " {\n" + body + "}\n";
+        String name = typeName(model);
+        String permits = "";
+        if (sealedModelInterfaces) {
+            var children = new ArrayList<String>();
+            children.add(name + "Record");
+            schema.declaredModels().stream().filter(child -> child.parents().contains(model.id()))
+                    .map(JavaWriter::typeName).forEach(children::add);
+            permits = " permits " + String.join(", ", children);
+        }
+        return header(imports) + "/**\n * " + doc(describe(model)) + "\n */\npublic "
+               + (sealedModelInterfaces ? "sealed " : "") + "interface " + name
+               + parents + permits + " {\n" + body + "}\n";
     }
 
     // ---------- record ----------
@@ -315,7 +335,7 @@ public final class JavaWriter implements SchemaWriter {
             case DURATION -> imports.use("java.time.Duration");
             case UUID -> imports.use("java.util.UUID");
             case URL -> imports.use("java.net.URI");
-            case JSON -> "Object";
+            case JSON -> f.codec().isEmpty() ? "Object" : codecs.require(f.codec()).valueType().getCanonicalName();
             case MODEL -> schema.declaredModel(f.model()).map(JavaWriter::typeName).orElse(Names.pascal(f.model()));
         };
         return f.repeated() ? "List<" + single + ">" : single;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-11-30
+
+- Added opt-in, host-registered codecs for typed record fields and explicit wire projection.
+- Java generation can emit codec-backed component types and sealed model interfaces.
+- JSON Schema and OpenAPI preserve typed field codec IDs. OpenAPI import reads those IDs.
+
 ## 1.0.0 — 2026-11-27
 
 - Lifecycles now run on records: a model gets a state field (`Field.state("status", "facility-lifecycle")`), a new

@@ -143,6 +143,9 @@ public final class OpenApiWriter implements SchemaWriter {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private io.swagger.v3.oas.models.media.Schema<?> property(Field f, Schema schema) {
         io.swagger.v3.oas.models.media.Schema s = new io.swagger.v3.oas.models.media.Schema();
+        if (!f.codec().isEmpty()) {
+            s.addExtension(FIELD_CODEC_EXTENSION, f.codec());
+        }
         switch (f.type()) {
             case TEXT -> {
                 s.setType("string");
