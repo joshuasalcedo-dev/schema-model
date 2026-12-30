@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0 — 2026-12-30
+
+- The predefined value objects are now made from the Java classes of `io.joshuasalcedo:value-object` 2.0.1: every record
+  of the library is a model, checked and printed by its class
+- New: `ValueObjectLibrary`, `CommonObjects` (12 models the first library version had no class for) and `MediaObjects`
+- `CommonObjects.installAll(...)` adds them all in dependency order
+
+Breaking:
+
+- `ValueObjects`, `JavaEnums` and `ValueObjectFormats` are gone; use `CommonObjects.installAll(...)` instead of
+  `ValueObjects.install(...)`
+- Models are named after the library's classes, so `email-address` is now `email`
+- `schema-model-core` now depends on `io.joshuasalcedo:value-object`
+
+Also has everything of 1.1.0, which was not published to Maven Central.
+
 ## 1.1.0 — 2026-11-30
 
 - Added opt-in, host-registered codecs for typed record fields and explicit wire projection.

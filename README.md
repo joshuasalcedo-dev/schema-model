@@ -57,6 +57,29 @@ requirements, and event reactions that update related records or run actions.
 `RecordQuery` filters, sorts, and pages records. Storage and events plug in
 through interfaces, and the showcase runs with the included in-memory adapters.
 
+## Predefined value objects
+
+`CommonObjects.installAll(engine.models())` adds every predefined value object:
+
+- `ValueObjectLibrary`: a model for each value object of
+  [value-object](https://central.sonatype.com/artifact/io.joshuasalcedo/value-object), named after its class (`Email` is
+  `email`, `PhoneNumber` is `phone-number`). The Java class checks a value, given as text or as an object, and the record
+  stores it as Java cleaned it up.
+- `CommonObjects`: models written by hand, such as `person`, `company`, `bank-account` and `recurrence`.
+- `MediaObjects`: `file`, `image`, `video` and `audio`, for uploads.
+
+```java
+CommonObjects.installAll(engine.models());
+engine.models().createModel(Model.entity("Customer")
+        .field(Field.text("id").identity().required())
+        .field(Field.model("email", "email").required())
+        .field(Field.model("phone", "phone-number"))
+        .build());
+
+engine.create("customer", Map.of("id", "c-1", "email", " Mia@Example.com ", "phone", "+63 917 123 4567"));
+// email: {value=mia@example.com}, phone: {countryCode=63, nationalNumber=9171234567}
+```
+
 ## From schema.org to a business model
 
 The schema.org module has Java types for the vocabulary. A template can turn
@@ -86,7 +109,7 @@ continues to generate open interfaces. JSON Schema and OpenAPI keep codec IDs in
 ## Maven coordinates
 
 Java 25 or newer. All artifacts use the group `io.joshuasalcedo` and version
-`1.1.0`.
+`2.0.0`.
 
 | Artifact | Includes |
 | --- | --- |
@@ -99,12 +122,12 @@ Java 25 or newer. All artifacts use the group `io.joshuasalcedo` and version
 <dependency>
     <groupId>io.joshuasalcedo</groupId>
     <artifactId>schema-model</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.joshuasalcedo:schema-model:1.1.0")
+implementation("io.joshuasalcedo:schema-model:2.0.0")
 ```
 
 [Apache License 2.0](LICENSE)

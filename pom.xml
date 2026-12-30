@@ -6,7 +6,7 @@
 
     <groupId>io.joshuasalcedo</groupId>
     <artifactId>schema-model-parent</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
     <packaging>pom</packaging>
 
     <name>schema-model-parent</name>
@@ -52,6 +52,7 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <cel.version>0.14.0</cel.version>
+        <value-object.version>2.0.1</value-object.version>
         <junit.version>6.0.1</junit.version>
         <assertj.version>3.27.7</assertj.version>
         <flatlaf.version>3.7.2</flatlaf.version>
